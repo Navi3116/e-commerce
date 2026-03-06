@@ -5,7 +5,9 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 
 import com.naveen.productservice.entity.Product;
+import com.naveen.productservice.entity.dto.OrderItem;
 import com.naveen.productservice.entity.dto.OrderPlacedEvent;
+import com.naveen.productservice.entity.dto.RollbackStockEvent;
 import com.naveen.productservice.entity.dto.StockConfirmedEvent;
 import com.naveen.productservice.repository.ProductRepo;
 
@@ -14,13 +16,13 @@ import lombok.extern.slf4j.Slf4j;
 
 @Service
 @Slf4j
-public class OrderListener {
+public class ProductListener {
 
 	private final ProductRepo repository;
 	// Change String to Object or StockConfirmedEvent to allow JSON serialization
 	private final KafkaTemplate<String, Object> kafkaTemplate;
 
-	public OrderListener(ProductRepo repository, KafkaTemplate<String, Object> kafkaTemplate) {
+	public ProductListener(ProductRepo repository, KafkaTemplate<String, Object> kafkaTemplate) {
 		this.repository = repository;
 		this.kafkaTemplate = kafkaTemplate;
 	}
@@ -46,12 +48,26 @@ public class OrderListener {
 			deductStock(event);
 			// 2. Send SUCCESS
 			kafkaTemplate.send("stock-confirmed",
-					new StockConfirmedEvent(event.getOrderId(), "SUCCESS", "Inventory reserved"));
+					new StockConfirmedEvent(event.getOrderId(), "INVENTORY_CONFIRMED", "Inventory reserved"));
 			log.info("Stock confirmed and deducted for Order ID: {}", event.getOrderId());
 		} else {
 			// 2. Send FAILED
 			kafkaTemplate.send("stock-confirmed",
 					new StockConfirmedEvent(event.getOrderId(), "FAILED", "Insufficient stock available"));
+		}
+	}
+
+	@KafkaListener(topics = "rollback-stock", groupId = "product-group")
+	@Transactional
+	public void handleStockRollback(RollbackStockEvent event) {
+		log.info("Rolling back stock for Order {}", event.getOrderId());
+
+		for (OrderItem item : event.getItems()) {
+			repository.findById(item.getProductId()).ifPresent(product -> {
+				// Increment the quantity back
+				product.setQuantity(product.getQuantity() + item.getQuantity());
+				repository.save(product);
+			});
 		}
 	}
 
