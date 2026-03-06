@@ -1,0 +1,9 @@
+Swagger URL:
+
+Product service: http://localhost:8081/swagger-ui/index.html#/
+Order service: http://localhost:8082/swagger-ui/index.html#/
+
+
+Eureka Host: http://localhost:8761/
+
+API gateway: http://localhost:8080/swagger-ui/index.html
