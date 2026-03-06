@@ -9,5 +9,6 @@ public class OrderItemDto {
 	
 	private Long productId;
 	private int quantity;
+	private double price;
 
 }
